@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="isg-build" content="2026-11-28-38">
+<meta name="isg-build" content="2026-11-30-39">
 <title>ISG — International Scientific Group</title>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
@@ -2939,11 +2939,11 @@ function renderAdmin() {
     const adminOnlySections = document.getElementById("adminOnlySections");
     if (adminOnlySections) adminOnlySections.style.display = isAdmin() ? "" : "none";
 
-    let fhtml = "<table style=\"font-size:12px;\"><tr><th>ПОЗЫВНОЙ</th><th>РАНГ</th><th>СТАТУС</th>" + (isAdmin() ? "<th>DISCORD ID</th><th>УПРАВЛЕНИЕ</th>" : "") + "</tr>";
+    let fhtml = "<table style=\"font-size:12px;\"><tr><th>ПОЗЫВНОЙ</th><th>РАНГ</th><th>СТАТУС</th>" + (isAdmin() ? "<th>DISCORD ID</th><th>STEAM ID</th><th>УПРАВЛЕНИЕ</th>" : "") + "</tr>";
     sortAlphabetically(fighters, f => f.callsign).forEach(f => {
         let controls = "";
-        if (isAdmin()) controls = '<button class="btn small" onclick="adminEditFighter(\'' + encodeURIComponent(f.callsign) + '\')">ИЗМЕНИТЬ</button> <button class="btn small" onclick="adminEditDiscordId(\'' + encodeURIComponent(f.callsign) + '\')">ИЗМЕНИТЬ ID</button> <button class="btn danger small" onclick="removeFighter(\'' + encodeURIComponent(f.callsign) + '\')">УДАЛИТЬ ПРОФИЛЬ</button>';
-        fhtml += "<tr><td>" + escapeHtml(f.callsign) + "</td><td>" + escapeHtml(fighterRankLabel(f.rank)) + "</td><td>" + escapeHtml(f.status) + "</td>" + (isAdmin() ? '<td style="white-space:nowrap;user-select:all;">' + escapeHtml(f.discordId || "НЕ УКАЗАН") + "</td><td>" + controls + "</td>" : "") + "</tr>";
+        if (isAdmin()) controls = '<button class="btn small" onclick="adminEditFighter(\'' + encodeURIComponent(f.callsign) + '\')">ИЗМЕНИТЬ</button> <button class="btn small" onclick="adminEditDiscordId(\'' + encodeURIComponent(f.callsign) + '\')">DISCORD ID</button> <button class="btn small" onclick="adminEditSteamId(\'' + encodeURIComponent(f.callsign) + '\')">STEAM ID</button> <button class="btn danger small" onclick="removeFighter(\'' + encodeURIComponent(f.callsign) + '\')">УДАЛИТЬ ПРОФИЛЬ</button>';
+        fhtml += "<tr><td>" + escapeHtml(f.callsign) + "</td><td>" + escapeHtml(fighterRankLabel(f.rank)) + "</td><td>" + escapeHtml(f.status) + "</td>" + (isAdmin() ? '<td style="white-space:nowrap;user-select:all;">' + escapeHtml(f.discordId || "НЕ УКАЗАН") + '</td><td style="white-space:nowrap;user-select:all;">' + escapeHtml(f.steamId || "НЕ УКАЗАН") + "</td><td>" + controls + "</td>" : "") + "</tr>";
     });
     fhtml += "</table>";
     document.getElementById("adminFightersList").innerHTML = fhtml;
@@ -3146,6 +3146,22 @@ function adminEditDiscordId(encodedCallsign) {
     save(STORAGE.fighters, fighters);
     renderAdmin();
     alert(discordId ? "Discord ID сохранён для " + callsign + "." : "Discord ID удалён из профиля " + callsign + ".");
+}
+
+function adminEditSteamId(encodedCallsign) {
+    if (!isAdmin()) { alert("[ОТКАЗ] Изменять Steam ID может только Одесса."); return; }
+    const callsign = decodeURIComponent(encodedCallsign);
+    const fighter = fighters.find(f => f.callsign === callsign);
+    if (!fighter) return;
+    const nextId = prompt("SteamID64 для " + callsign + " (ровно 17 цифр). Оставьте пустым, чтобы очистить:", fighter.steamId || "");
+    if (nextId === null) return;
+    const steamId = nextId.trim();
+    if (steamId && !/^\\d{17}$/.test(steamId)) { alert("SteamID64 должен содержать ровно 17 цифр."); return; }
+    if (steamId && fighters.some(f => f !== fighter && String(f.steamId || "") === steamId)) { alert("Этот Steam ID уже привязан к другому бойцу."); return; }
+    fighter.steamId = steamId;
+    save(STORAGE.fighters, fighters);
+    renderAdmin();
+    alert(steamId ? "SteamID64 сохранён для " + callsign + "." : "SteamID64 удалён из профиля " + callsign + ".");
 }
 
 async function removeFighter(encodedCallsign) {

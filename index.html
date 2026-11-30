@@ -3174,7 +3174,7 @@ async function removeFighter(encodedCallsign) {
                 "Authorization": "Bearer " + idToken,
                 "Content-Type": "application/json"
             },
-            body: JSON.stringify({ discordId })
+            body: JSON.stringify({ discordId, steamId: String(fighter.steamId || "").trim(), callsign })
         });
         let result = {};
         try { result = await response.json(); } catch (_) {}

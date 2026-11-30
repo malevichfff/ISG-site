@@ -3156,7 +3156,7 @@ function adminEditSteamId(encodedCallsign) {
     const nextId = prompt("SteamID64 для " + callsign + " (ровно 17 цифр). Оставьте пустым, чтобы очистить:", fighter.steamId || "");
     if (nextId === null) return;
     const steamId = nextId.trim();
-    if (steamId && !/^\\d{17}$/.test(steamId)) { alert("SteamID64 должен содержать ровно 17 цифр."); return; }
+    if (steamId && !/^\d{17}$/.test(steamId)) { alert("SteamID64 должен содержать ровно 17 цифр."); return; }
     if (steamId && fighters.some(f => f !== fighter && String(f.steamId || "") === steamId)) { alert("Этот Steam ID уже привязан к другому бойцу."); return; }
     fighter.steamId = steamId;
     save(STORAGE.fighters, fighters);

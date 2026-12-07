@@ -2909,23 +2909,29 @@ async function sendReportToDiscord(report) {
         return;
     }
     const safe = value => String(value || "").replace(/@/g, "@\u200b");
-    const payload = {
-        username: report.access === "sovet" ? "ISG · Совет" : "ISG · Отчёты",
-        allowed_mentions: { parse: [] },
-        embeds: [{
-            title: safe(report.title).slice(0, 256),
-            description: safe(report.text).slice(0, 4000),
-            color: report.access === "sovet" ? 16755200 : 65280,
-            footer: { text: "ISG · Лента отчётов" }
-        }]
-    };
+    const fullText = safe(report.text);
+    const chunks = [];
+    for (let i = 0; i < fullText.length; i += 3900) chunks.push(fullText.slice(i, i + 3900));
+    if (!chunks.length) chunks.push("(пустой отчёт)");
     try {
-        const response = await fetch(webhook, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload)
-        });
-        if (!response.ok) throw new Error(`Discord HTTP ${response.status}`);
+        for (let i = 0; i < chunks.length; i++) {
+            const payload = {
+                username: report.access === "sovet" ? "ISG · Совет" : "ISG · Отчёты",
+                allowed_mentions: { parse: [] },
+                embeds: [{
+                    title: safe(report.title).slice(0, 240) + (chunks.length > 1 ? " · ЧАСТЬ " + (i + 1) + "/" + chunks.length : ""),
+                    description: chunks[i],
+                    color: report.access === "sovet" ? 16755200 : 65280,
+                    footer: { text: "ISG · Лента отчётов" }
+                }]
+            };
+            const response = await fetch(webhook, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+            if (!response.ok) throw new Error(`Discord HTTP ${response.status}`);
+        }
         console.info("Report delivered to Discord webhook.");
     } catch (error) {
         console.error("Discord webhook delivery failed:", error);

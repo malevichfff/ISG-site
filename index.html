@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="isg-build" content="2026-12-07-46">
+<meta name="isg-build" content="2026-12-07-47">
 <title>ISG — International Scientific Group</title>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
@@ -653,7 +653,7 @@ let councilAccount = { callsign: SOVET_CALLSIGN, password: "admin", version: 1 }
 let agentServiceRanks = { admin: "Администратор" };
 let agentDisplayRoles = { admin: "Одесса", council: "Совет" };
 let customRoles = [];
-const ROLE_LEVEL = { guest: 0, boets: 1, sovet: 2, admin: 3 };
+const ROLE_LEVEL = { guest: 0, boets: 1, curator: 1, sovet: 2, admin: 3 };
 
 // Демо-бойцы удалены. Новые бойцы появляются только после регистрации и одобрения Советом.
 const DEFAULT_FIGHTERS = [];
@@ -1058,7 +1058,10 @@ function canEditEntries() { return currentRole() === "boets" || isAdmin(); }
 function canEditReport(report) { if (isAdmin()) return true; if (!session || currentRole() !== "boets") return false; return report.author === session.callsign; }
 function canDeleteReport(report) { return canEditReport(report); }
 function canManageTabs() { return isAdmin(); }
-function canSeeTab(tab) { return roleLevel(currentRole()) >= roleLevel(tab.minRole); }
+function canSeeTab(tab) {
+    if (currentRole() === "curator") return ["agents", "sell", "artifacts"].includes(tab.id);
+    return roleLevel(currentRole()) >= roleLevel(tab.minRole);
+}
 function canSeeReport(report) { return roleLevel(currentRole()) >= roleLevel(report.access); }
 
 function openPhoto(src, callsign) {
@@ -1178,7 +1181,7 @@ async function handleLogin(e) {
     const fighter = fighters.find(f => String(f.callsign).toUpperCase() === callsign);
     if (!fighter) { alert("[ОШИБКА] Позывной не зарегистрирован. Обратитесь к Высшему Совету."); return; }
     if (fighter.password !== pass) { alert("[ОШИБКА] Неверный пароль."); return; }
-    session = { callsign: fighter.callsign, role: "boets", authVersion: Number(fighter.sessionVersion || 1) };
+    session = { callsign: fighter.callsign, role: fighter.accessRole === "curator" ? "curator" : "boets", authVersion: Number(fighter.sessionVersion || 1) };
     save(STORAGE.session, session);
     closeModal("loginModal");
     renderAll();
@@ -1518,7 +1521,7 @@ function getAgentsDirectoryEntries() {
 function renderAgentsTable(list) {
     if (list.length === 0) return `<p class="text-warn">// Нет записей</p>`;
     const canManageRanks = isSovet();
-    let html = `<table><tr><th>ПОЗЫВНОЙ</th><th>РАНГ</th><th>РОЛЬ</th><th>СТАТУС</th><th>ПОМЕТКА</th>${canManageRanks ? "<th>ИЗМЕНИТЬ РАНГ</th>" : ""}</tr>`;
+    let html = `<table><tr><th>ПОЗЫВНОЙ</th><th>РАНГ</th><th>РОЛЬ</th>${isAdmin() ? "<th>ПРАВА ДОСТУПА</th>" : ""}<th>СТАТУС</th><th>ПОМЕТКА</th>${canManageRanks ? "<th>ИЗМЕНИТЬ РАНГ</th>" : ""}</tr>`;
     list.forEach(e => {
         const fighter = fighters.find(f => String(f.callsign).toUpperCase() === String(e.callsign).toUpperCase());
         const serviceKey = e.serviceRankKey;
@@ -1534,10 +1537,29 @@ function renderAgentsTable(list) {
             : isAdmin() && e.serviceRoleKey
                 ? `<td><select id="agentServiceRole-${e.serviceRoleKey}" style="min-width:110px;margin:0 0 5px;">${roleOptions.map(role => `<option value="${escapeHtml(role)}" ${String(e.role || (e.serviceRoleKey === "admin" ? "Одесса" : "Совет")) === role ? "selected" : ""}>${escapeHtml(role)}</option>`).join("")}</select><button class="btn small" onclick="adminSaveServiceRole('${e.serviceRoleKey}')">СОХРАНИТЬ</button></td>`
                 : `<td>${escapeHtml(fighter ? (fighter.role || "Боец") : (e.role || "—"))}</td>`;
-        html += `<tr><td>${escapeHtml(e.callsign)}</td>${rankCell}${roleCell}<td>${escapeHtml(e.status)}</td><td>${escapeHtml(e.note)}</td>${canManageRanks ? (fighter ? "<td>Ранг без изменения прав</td>" : (editableService ? "<td>Только отображение, права не меняются</td>" : "<td>—</td>")) : ""}</tr>`;
+        const accessCell = isAdmin() && fighter ? `<td><select id="agentAccess-${encodeURIComponent(fighter.callsign)}" style="min-width:120px;margin:0 0 5px;"><option value="boets" ${fighter.accessRole === "curator" ? "" : "selected"}>Боец</option><option value="curator" ${fighter.accessRole === "curator" ? "selected" : ""}>Куратор</option></select><button class="btn small" onclick="adminSaveAgentAccess(&quot;${encodeURIComponent(fighter.callsign)}&quot;)">СОХРАНИТЬ</button></td>` : (isAdmin() ? "<td>—</td>" : "");
+        html += `<tr><td>${escapeHtml(e.callsign)}</td>${rankCell}${roleCell}${accessCell}<td>${escapeHtml(e.status)}</td><td>${escapeHtml(e.note)}</td>${canManageRanks ? (fighter ? "<td>Ранг без изменения прав</td>" : (editableService ? "<td>Только отображение, права не меняются</td>" : "<td>—</td>")) : ""}</tr>`;
     });
     html += `</table>`;
     return html;
+}
+
+function adminSaveAgentAccess(encodedCallsign) {
+    if (!isAdmin()) { alert("[ОТКАЗ] Назначать системные права может только Одесса."); return; }
+    const callsign = decodeURIComponent(encodedCallsign);
+    const fighter = fighters.find(f => String(f.callsign).toUpperCase() === callsign.toUpperCase());
+    const select = document.getElementById("agentAccess-" + encodedCallsign);
+    if (!fighter || !select) return;
+    if (!["boets", "curator"].includes(select.value)) { alert("Недопустимый уровень доступа."); return; }
+    fighter.accessRole = select.value;
+    if (session && String(session.callsign).toUpperCase() === callsign.toUpperCase()) {
+        fighter.sessionVersion = Number(fighter.sessionVersion || 1) + 1;
+        session.role = fighter.accessRole; session.authVersion = fighter.sessionVersion;
+        save(STORAGE.session, session);
+    }
+    save(STORAGE.fighters, fighters);
+    renderAgentsRefreshIfVisible();
+    alert(fighter.accessRole === "curator" ? "Для " + fighter.callsign + " назначена роль «Куратор»." : "Для " + fighter.callsign + " восстановлена роль «Боец».");
 }
 
 function adminSaveAgentRole(encodedCallsign) {

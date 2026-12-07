@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="isg-build" content="2026-12-07-48">
+<meta name="isg-build" content="2026-12-07-49">
 <title>ISG — International Scientific Group</title>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
@@ -582,7 +582,7 @@ tr:hover td { background: rgba(0,255,65,0.05); }
             <button type="submit" class="btn small">+ ДОБАВИТЬ ВКЛАДКУ</button>
         </form>
         <hr style="border-color:#ffb000;margin:20px 0;">
-        <h3 style="color:#ffb000;">[ DISCORD WEBHOOK — ОТЧЁТЫ ]</h3>
+        <h3 style="color:#ffb000;">[ DISCORD WEBHOOK — РП-ЦЕНТР ]</h3>
         <form onsubmit="saveDiscordWebhook(event)" class="mt-10">
             <label>ОБЩИЙ WEBHOOK (ОТЧЁТЫ БОЙЦОВ):</label>
             <input type="password" id="discordWebhookInput" placeholder="https://discord.com/api/webhooks/..." autocomplete="off">
@@ -735,7 +735,7 @@ const DEFAULT_TABS = [
     { id: "artifacts", label: "АРТЕФАКТЫ", minRole: "boets" },
     { id: "buy", label: "КАЛЬКУЛЯТОР", minRole: "boets" },
     { id: "sell", label: "ПРОДАЖА", minRole: "boets" },
-    { id: "reports", label: "ОТЧЁТЫ", minRole: "boets" },
+    { id: "reports", label: "РП-ЦЕНТР", minRole: "boets" },
     { id: "crypto", label: "ШИФРОВАЛЬЩИК", minRole: "boets" }
 ];
 
@@ -818,7 +818,7 @@ const FIREBASE_DEFAULTS = {
     sell: DEFAULT_SELL, reports: DEFAULT_REPORTS
 };
 const STATE_SETTERS = {
-    tabs: v => { tabs = normalizeList(v).map(t => t.id === "buy" ? { ...t, label: "КАЛЬКУЛЯТОР" } : t); if (!tabs.some(t => t.id === "crypto")) tabs.push({ id: "crypto", label: "ШИФРОВАЛЬЩИК", minRole: "boets" }); },
+    tabs: v => { tabs = normalizeList(v).map(t => t.id === "buy" ? { ...t, label: "КАЛЬКУЛЯТОР" } : t.id === "reports" ? { ...t, label: "РП-ЦЕНТР" } : t); if (!tabs.some(t => t.id === "crypto")) tabs.push({ id: "crypto", label: "ШИФРОВАЛЬЩИК", minRole: "boets" }); },
     fighters: v => fighters = normalizeList(v).filter(f =>
         !DEMO_FIGHTER_CALLSIGNS.includes(String(f.callsign || "").trim().toUpperCase())
     ),
@@ -1401,7 +1401,7 @@ async function publishEncryptedReport(encryptedText, isDocument) {
         encrypted: true
     };
 
-    setStatus("● СОХРАНЕНИЕ КОПИИ В ЛЕНТЕ ОТЧЁТОВ...");
+    setStatus("● СОХРАНЕНИЕ КОПИИ В РП-ЦЕНТР...");
     try {
         const reportsRef = db.ref(`${ROOT_PATH}/${STORAGE.reports}`);
         const result = await reportsRef.transaction(current => {
@@ -1414,15 +1414,15 @@ async function publishEncryptedReport(encryptedText, isDocument) {
         reports = normalizeList(result.snapshot.val());
     } catch (error) {
         console.error("Encrypted report save failed:", error);
-        setStatus("✖ НЕ УДАЛОСЬ ДОБАВИТЬ В ОТЧЁТЫ: " + (error.message || error));
+        setStatus("✖ НЕ УДАЛОСЬ ДОБАВИТЬ В РП-ЦЕНТР: " + (error.message || error));
         return false;
     }
 
-    setStatus("✔ КОПИЯ ДОБАВЛЕНА В ЛЕНТУ ОТЧЁТОВ · ОТПРАВКА В DISCORD...");
+    setStatus("✔ КОПИЯ ДОБАВЛЕНА В РП-ЦЕНТР · ОТПРАВКА В DISCORD...");
     const delivered = await sendReportToDiscord(report);
     setStatus(delivered
-        ? "✔ ЗАШИФРОВАННОЕ СООБЩЕНИЕ ЕСТЬ В ОТЧЁТАХ И DISCORD"
-        : "✔ ЗАПИСАНО В ОТЧЁТЫ · ✖ НЕ ДОСТАВЛЕНО В DISCORD");
+        ? "✔ ЗАШИФРОВАННОЕ СООБЩЕНИЕ ЕСТЬ В РП-ЦЕНТРЕ И DISCORD"
+        : "✔ ЗАПИСАНО В РП-ЦЕНТР · ✖ НЕ ДОСТАВЛЕНО В DISCORD");
     return true;
 }
 async function copyISGCryptoResult() {
@@ -2922,12 +2922,12 @@ function deleteSell(id) {
 
 // ===== ОТЧЁТЫ =====
 function renderReports() {
-    let html = `<h1>&gt; ЛЕНТА ОТЧЁТОВ_</h1>`;
+    let html = `<h1>&gt; РП-ЦЕНТР_</h1><p class="text-warn" style="font-size:12px;">// ОТЧЁТЫ, ЗАШИФРОВАННЫЕ СООБЩЕНИЯ И ДОКУМЕНТЫ ИИГ</p>`;
     if (currentRole() === "boets" || isAdmin()) {
         const accessControl = isAdmin()
             ? `<label>УРОВЕНЬ ДОСТУПА:</label><select id="repAccess"><option value="boets">БОЕЦ</option><option value="sovet">СОВЕТ</option></select>`
             : `<input type="hidden" id="repAccess" value="boets"><p class="text-warn" style="font-size:11px;">ДОСТУП К ОТЧЁТУ: БОЙЦЫ ISG</p>`;
-        html += `<div class="form-block"><h3>[ НОВЫЙ ОТЧЁТ ]</h3><form onsubmit="addReport(event)">
+        html += `<div class="form-block"><h3>[ НОВАЯ ЗАПИСЬ ]</h3><form onsubmit="addReport(event)">
         <label>ЗАГОЛОВОК:</label><input type="text" id="repTitle" required maxlength="100">
         ${accessControl}
         <label>ТЕКСТ:</label><textarea id="repText" required rows="5"></textarea>

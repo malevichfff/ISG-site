@@ -2731,7 +2731,7 @@ function renderSell() {
         });
     }
 
-    if (!isGuest()) {
+    if (canEditEntries()) {
         const addSellCollapsed = collapsedGroups["sell_add_form"] === true;
         html += `<div class="group-header ${addSellCollapsed?'is-collapsed':''}" onclick="toggleGroup('sell_add_form')" data-group-id="sell_add_form"><span class="group-title">ДОБАВИТЬ ПОЗИЦИЮ</span><span class="group-toggle">${addSellCollapsed?'+':'−'}</span></div><div class="group-content ${addSellCollapsed?'collapsed':''}" id="content_sell_add_form"><div class="form-block mt-10"><form onsubmit="addSell(event)">
         <div class="row">

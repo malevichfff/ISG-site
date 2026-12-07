@@ -2950,7 +2950,7 @@ function renderReports() {
     return html;
 }
 
-function addReport(e) {
+async function addReport(e) {
     e.preventDefault();
     if (currentRole() !== "boets" && !isAdmin()) {
         alert("[ОТКАЗ] Отчёты могут публиковать только бойцы ISG и Одесса.");
@@ -2961,8 +2961,9 @@ function addReport(e) {
     const access = isAdmin() ? document.getElementById("repAccess").value : "boets";
     const newReport = { id: newId, title: document.getElementById("repTitle").value.trim(), author: session.callsign, role: session.role, access, date: new Date().toISOString().slice(0,10), text: document.getElementById("repText").value.trim() };
     reports.push(newReport);
-    save(STORAGE.reports, reports); renderContent();
-    sendReportToDiscord(newReport);
+    await save(STORAGE.reports, reports);
+    renderContent();
+    await sendReportToDiscord(newReport);
 }
 
 async function getReportDiscordWebhook(report) {

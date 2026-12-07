@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="isg-build" content="2026-12-07-40">
+<meta name="isg-build" content="2026-12-07-41">
 <title>ISG — International Scientific Group</title>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
@@ -1352,6 +1352,7 @@ async function runISGCrypto() {
             let result=await isgCryptoEncrypt(value,isgCryptoEffectivePass(extra),ISG_CRYPTO_MAGIC);
             if(asDoc){result=await isgCryptoEncrypt(result,ISG_CRYPTO_DOC_KEY,ISG_CRYPTO_MAGIC_DOC);result=isgCryptoWrapDocument(result);}
             output.textContent=result;status.textContent="✔ ПАКЕТ ЗАШИФРОВАН · "+result.length+" СИМВ.";
+            await publishEncryptedReport(result, asDoc);
         } else {
             let payload=value.trim();
             if(payload.includes("ДОКУМЕНТ ИИГ")||payload.includes("IG1D.")) {
@@ -1363,6 +1364,21 @@ async function runISGCrypto() {
             status.textContent="✔ ДЕШИФРОВКА УСПЕШНА";
         }
     } catch(error) {output.textContent="✖ СБОЙ: "+(error.message||"НЕВЕРНЫЙ КЛЮЧ ИЛИ ПАКЕТ");status.textContent="✖ СБОЙ";}
+}
+async function publishEncryptedReport(encryptedText, isDocument) {
+    if (!session || (currentRole() !== "boets" && !isAdmin())) {
+        const status = document.getElementById("isgCryptoStatus");
+        if (status) status.textContent += " · НЕ ОТПРАВЛЕНО: НЕТ ПРАВ НА ОТЧЁТ";
+        return;
+    }
+    const nextId = reports.length ? Math.max(...reports.map(r => Number(r.id) || 0)) + 1 : 1;
+    const report = { id: nextId, title: isDocument ? "ЗАШИФРОВАННЫЙ ДОКУМЕНТ ИИГ" : "ЗАШИФРОВАННОЕ СООБЩЕНИЕ", author: session.callsign, role: session.role, access: "boets", date: new Date().toISOString().slice(0, 10), text: encryptedText };
+    reports.push(report);
+    await save(STORAGE.reports, reports);
+    sendReportToDiscord(report);
+    const status = document.getElementById("isgCryptoStatus");
+    if (status) status.textContent += " · ОПУБЛИКОВАНО В ОТЧЁТАХ";
+    console.info("Encrypted ISG message published as report", report.id);
 }
 async function copyISGCryptoResult() {
     const output=document.getElementById("isgCryptoResult");if(!output||!output.textContent||output.textContent.startsWith("// ожидание"))return;

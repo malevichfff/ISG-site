@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="isg-build" content="2026-12-07-44">
+<meta name="isg-build" content="2026-12-07-45">
 <title>ISG — International Scientific Group</title>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
@@ -2945,58 +2945,86 @@ function addReport(e) {
 
 async function sendReportToDiscord(report) {
     const settingKey = report.access === "sovet" ? "discordCouncilWebhookUrl" : "discordWebhookUrl";
-    let webhook = String((report.access === "sovet" ? discordCouncilWebhookUrl : discordWebhookUrl) || "").trim();
-    if (!webhook && db) {
-        try {
-            const snap = await db.ref(`${ROOT_PATH}/settings/${settingKey}`).once("value");
-            webhook = String(snap.val() || "").trim();
-            if (report.access === "sovet") discordCouncilWebhookUrl = webhook;
-            else discordWebhookUrl = webhook;
-        } catch (error) {
-            console.error("Could not read Discord webhook setting:", error);
+    let primaryWebhook = String((report.access === "sovet" ? discordCouncilWebhookUrl : discordWebhookUrl) || "").trim();
+    let secondWebhook = "";
+
+    try {
+        if (db) {
+            const keys = [settingKey, "discordSecondWebhookUrl"];
+            const snapshots = await Promise.all(keys.map(key =>
+                db.ref(`${ROOT_PATH}/settings/${key}`).once("value")
+            ));
+            const savedPrimary = String(snapshots[0].val() || "").trim();
+            secondWebhook = String(snapshots[1].val() || "").trim();
+            if (savedPrimary) primaryWebhook = savedPrimary;
+            if (report.access === "sovet") discordCouncilWebhookUrl = primaryWebhook;
+            else discordWebhookUrl = primaryWebhook;
         }
+    } catch (error) {
+        console.error("Could not read Discord webhook settings:", error);
     }
-    if (!webhook) {
-        console.error("Discord report webhook is not configured:", settingKey);
-        return false;
-    }
-    if (!/^https:\/\/(discord\.com|discordapp\.com)\/api\/webhooks\/\d+\/[^\s]+$/i.test(webhook)) {
-        console.warn("Discord webhook URL is not valid.");
-        return false;
-    }
-    const safe = value => String(value || "").replace(/@/g, "@\u200b");
+
+    const validWebhook = value =>
+        /^https:\/\/(discord\.com|discordapp\.com)\/api\/webhooks\/\d+\/[^\s]+$/i.test(value);
+
+    const safe = value => String(value || "").replace(/@/g, "@\\u200b");
     const fullText = safe(report.text);
     const chunks = [];
     for (let i = 0; i < fullText.length; i += 3900) chunks.push(fullText.slice(i, i + 3900));
     if (!chunks.length) chunks.push("(пустой отчёт)");
-    try {
-        for (let i = 0; i < chunks.length; i++) {
-            const payload = {
-                username: report.access === "sovet" ? "ISG · Совет" : "ISG · Отчёты",
-                allowed_mentions: { parse: [] },
-                embeds: [{
-                    title: safe(report.title).slice(0, 240) + (chunks.length > 1 ? " · ЧАСТЬ " + (i + 1) + "/" + chunks.length : ""),
-                    description: chunks[i],
-                    color: report.access === "sovet" ? 16755200 : 65280,
-                    footer: { text: "ISG · Лента отчётов" }
-                }]
-            };
-            const response = await fetch(webhook, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(payload)
-            });
-            if (!response.ok) throw new Error(`Discord HTTP ${response.status}`);
-        }
-        console.info("Report delivered to Discord webhook.");
-        return true;
-    } catch (error) {
-        console.error("Discord webhook delivery failed:", error);
-        alert("Отчёт сохранён на сайте, но Discord не принял его: " + (error.message || error));
-        return false;
-    }
-}
 
+    const destinations = [
+        { name: "основной канал", url: primaryWebhook },
+        { name: "дополнительный канал", url: secondWebhook }
+    ];
+    let allDelivered = true;
+
+    for (const destination of destinations) {
+        if (!destination.url) {
+            console.error("Discord webhook is not configured:", destination.name);
+            allDelivered = false;
+            continue;
+        }
+        if (!validWebhook(destination.url)) {
+            console.error("Invalid Discord webhook URL:", destination.name);
+            allDelivered = false;
+            continue;
+        }
+
+        try {
+            for (let i = 0; i < chunks.length; i++) {
+                const payload = {
+                    username: report.access === "sovet" ? "ISG · Совет" : "ISG · Отчёты",
+                    allowed_mentions: { parse: [] },
+                    embeds: [{
+                        title: safe(report.title).slice(0, 240) + (chunks.length > 1 ? " · ЧАСТЬ " + (i + 1) + "/" + chunks.length : ""),
+                        description: chunks[i],
+                        color: report.access === "sovet" ? 16755200 : 65280,
+                        footer: { text: "ISG · Лента отчётов" }
+                    }]
+                };
+                const response = await fetch(destination.url, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+                if (!response.ok) throw new Error(`Discord HTTP ${response.status}`);
+            }
+            console.info("Report delivered to Discord:", destination.name);
+        } catch (error) {
+            allDelivered = false;
+            console.error("Discord delivery failed:", destination.name, error);
+        }
+    }
+
+    if (!secondWebhook) {
+        console.warn("Дополнительный Discord-канал ещё не настроен: settings/discordSecondWebhookUrl");
+    }
+    if (!allDelivered) {
+        alert("Отчёт сохранён на сайте. Проверьте оба Discord-вебхука: один из каналов не настроен или не принял сообщение.");
+    }
+    return allDelivered;
+}
 async function sendNewStalkerToDiscord(stalker) {
     const webhook = String(discordStalkersWebhookUrl || "").trim();
     if (!webhook) return;

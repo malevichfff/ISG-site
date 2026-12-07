@@ -3109,12 +3109,12 @@ async function deleteReport(id) {
     if (!r || !canDeleteReport(r)) return;
     if (!confirm(`Удалить "${r.title}"? Соответствующее сообщение также будет удалено из Discord.`)) return;
 
-    const messageIds = Array.isArray(r.discordMessageIds) ? r.discordMessageIds.map(String).filter(x => /^\\d{17,20}$/.test(x)) : [];
+    const messageIds = Array.isArray(r.discordMessageIds) ? r.discordMessageIds.map(String).filter(x => /^\d{17,20}$/.test(x)) : [];
     if (messageIds.length) {
         try {
             const webhook = await getReportDiscordWebhook(r);
             for (const messageId of messageIds) {
-                const response = await fetch(webhook.replace(/\\/+$/, "") + "/messages/" + encodeURIComponent(messageId), {
+                const response = await fetch(webhook.replace(/\/+$/, "") + "/messages/" + encodeURIComponent(messageId), {
                     method: "DELETE"
                 });
                 // 404 означает, что сообщение уже удалено вручную.

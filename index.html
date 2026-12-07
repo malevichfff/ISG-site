@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="isg-build" content="2026-12-07-47">
+<meta name="isg-build" content="2026-12-07-48">
 <title>ISG — International Scientific Group</title>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
@@ -2965,25 +2965,44 @@ function addReport(e) {
     sendReportToDiscord(newReport);
 }
 
-async function sendReportToDiscord(report) {
+async function getReportDiscordWebhook(report) {
     const settingKey = report.access === "sovet" ? "discordCouncilWebhookUrl" : "discordWebhookUrl";
     let webhook = String((report.access === "sovet" ? discordCouncilWebhookUrl : discordWebhookUrl) || "").trim();
     if (!webhook && db) {
-        try {
-            const snap = await db.ref(`${ROOT_PATH}/settings/${settingKey}`).once("value");
-            webhook = String(snap.val() || "").trim();
-            if (report.access === "sovet") discordCouncilWebhookUrl = webhook;
-            else discordWebhookUrl = webhook;
-        } catch (error) {
-            console.error("Could not read Discord webhook setting:", error);
-        }
+        const snap = await db.ref(`${ROOT_PATH}/settings/${settingKey}`).once("value");
+        webhook = String(snap.val() || "").trim();
+        if (report.access === "sovet") discordCouncilWebhookUrl = webhook;
+        else discordWebhookUrl = webhook;
     }
-    if (!webhook) {
-        console.error("Discord report webhook is not configured:", settingKey);
-        return false;
+    if (!webhook || !/^https:\/\/(discord\.com|discordapp\.com)\/api\/webhooks\/\d+\/[^\s]+$/i.test(webhook)) {
+        throw new Error("Webhook для этой категории отчётов не настроен или имеет неверный формат.");
     }
-    if (!/^https:\/\/(discord\.com|discordapp\.com)\/api\/webhooks\/\d+\/[^\s]+$/i.test(webhook)) {
-        console.warn("Discord webhook URL is not valid.");
+    return webhook;
+}
+
+async function saveReportDiscordMessageIds(reportId, messageIds) {
+    if (!db || !messageIds.length) return;
+    const reportsRef = db.ref(`${ROOT_PATH}/${STORAGE.reports}`);
+    const result = await reportsRef.transaction(current => {
+        const list = normalizeList(current);
+        const index = list.findIndex(item => Number(item.id) === Number(reportId));
+        if (index < 0) return;
+        list[index] = { ...list[index], discordMessageIds: messageIds };
+        return list;
+    });
+    if (result.committed) {
+        reports = normalizeList(result.snapshot.val());
+    } else {
+        throw new Error("Не удалось сохранить ID сообщений Discord в отчёте.");
+    }
+}
+
+async function sendReportToDiscord(report) {
+    let webhook;
+    try {
+        webhook = await getReportDiscordWebhook(report);
+    } catch (error) {
+        console.error("Discord report webhook is unavailable:", error);
         return false;
     }
     const safe = value => String(value || "").replace(/@/g, "@\\u200b");
@@ -2991,6 +3010,7 @@ async function sendReportToDiscord(report) {
     const chunks = [];
     for (let i = 0; i < fullText.length; i += 3900) chunks.push(fullText.slice(i, i + 3900));
     if (!chunks.length) chunks.push("(пустой отчёт)");
+    const messageIds = [];
     try {
         for (let i = 0; i < chunks.length; i++) {
             const payload = {
@@ -3003,18 +3023,24 @@ async function sendReportToDiscord(report) {
                     footer: { text: "ISG · Лента отчётов" }
                 }]
             };
-            const response = await fetch(webhook, {
+            const response = await fetch(webhook + (webhook.includes("?") ? "&" : "?") + "wait=true", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(payload)
             });
             if (!response.ok) throw new Error(`Discord HTTP ${response.status}`);
+            const message = await response.json();
+            if (!message || !/^\d{17,20}$/.test(String(message.id || ""))) {
+                throw new Error("Discord не вернул ID созданного сообщения.");
+            }
+            messageIds.push(String(message.id));
         }
-        console.info("Report delivered to Discord webhook.");
+        await saveReportDiscordMessageIds(report.id, messageIds);
+        console.info("Report delivered to Discord; message IDs saved.");
         return true;
     } catch (error) {
-        console.error("Discord webhook delivery failed:", error);
-        alert("Отчёт сохранён на сайте, но Discord не принял его: " + (error.message || error));
+        console.error("Discord webhook delivery / message ID save failed:", error);
+        alert("Отчёт сохранён на сайте, но отправка в Discord или сохранение ID сообщения завершились ошибкой: " + (error.message || error));
         return false;
     }
 }
@@ -3077,11 +3103,37 @@ function clearDiscordWebhook(type = "boets") {
     saveDiscordWebhook(type);
 }
 
-function deleteReport(id) {
-    const r = reports.find(x => x.id === id); if (!r || !canDeleteReport(r)) return;
-    if (!confirm(`Удалить "${r.title}"?`)) return;
-    reports = reports.filter(x => x.id !== id);
-    save(STORAGE.reports, reports); renderContent();
+async function deleteReport(id) {
+    const r = reports.find(x => x.id === id);
+    if (!r || !canDeleteReport(r)) return;
+    if (!confirm(`Удалить "${r.title}"? Соответствующее сообщение также будет удалено из Discord.`)) return;
+
+    const messageIds = Array.isArray(r.discordMessageIds) ? r.discordMessageIds.map(String).filter(x => /^\\d{17,20}$/.test(x)) : [];
+    if (messageIds.length) {
+        try {
+            const webhook = await getReportDiscordWebhook(r);
+            for (const messageId of messageIds) {
+                const response = await fetch(webhook.replace(/\\/+$/, "") + "/messages/" + encodeURIComponent(messageId), {
+                    method: "DELETE"
+                });
+                // 404 означает, что сообщение уже удалено вручную.
+                if (!response.ok && response.status !== 404) {
+                    throw new Error("Discord HTTP " + response.status + " при удалении сообщения " + messageId);
+                }
+            }
+        } catch (error) {
+            console.error("Could not delete report message from Discord:", error);
+            alert("Не удалось удалить сообщение из Discord. Отчёт на сайте оставлен, чтобы не потерять связь. Ошибка: " + (error.message || error));
+            return;
+        }
+    }
+
+    reports = reports.filter(x => Number(x.id) !== Number(id));
+    await save(STORAGE.reports, reports);
+    renderContent();
+    if (!messageIds.length) {
+        alert("Отчёт удалён с сайта. У него нет сохранённого Discord ID, поэтому старое сообщение в Discord не удалялось.");
+    }
 }
 
 function editReport(id) {

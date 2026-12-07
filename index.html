@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="isg-build" content="2026-11-30-39">
+<meta name="isg-build" content="2026-12-07-40">
 <title>ISG — International Scientific Group</title>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
@@ -457,6 +457,23 @@ tr:hover td { background: rgba(0,255,65,0.05); }
 .mb-10 { margin-bottom: 10px; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 
+/* ===== ШИФРОВАЛЬНЫЙ МОДУЛЬ ИИГ ===== */
+.isg-crypto{max-width:760px;margin:10px auto;padding:20px;background:radial-gradient(circle at center,#0a140a 0%,#050a05 80%);border:1px solid #2a6b3a;color:#7fffa0;font-family:"Courier New",monospace;box-shadow:0 0 20px rgba(127,255,160,.1);}
+.isg-crypto h2{color:#7fffa0;text-shadow:0 0 6px #7fffa0;letter-spacing:3px;margin:0 0 5px;font-size:19px;}
+.isg-crypto .crypto-sub{font-size:11px;color:#2a6b3a;letter-spacing:2px;margin-bottom:16px;}
+.isg-crypto .crypto-modes{display:flex;gap:8px;margin-bottom:14px;}
+.isg-crypto button{cursor:pointer;font-family:inherit;}
+.isg-crypto .crypto-mode{flex:1;background:transparent;border:1px solid #2a6b3a;color:#2a6b3a;padding:10px;letter-spacing:1px;}
+.isg-crypto .crypto-mode.active{border-color:#7fffa0;color:#7fffa0;background:rgba(127,255,160,.1);}
+.isg-crypto label{display:block;color:#2a6b3a;font-size:11px;letter-spacing:1px;margin:10px 0 6px;}
+.isg-crypto input[type=password],.isg-crypto textarea{width:100%;background:#000;border:1px solid #2a6b3a;color:#7fffa0;padding:10px;font:13px "Courier New",monospace;}
+.isg-crypto textarea{min-height:130px;resize:vertical;}
+.isg-crypto .crypto-check{display:flex;align-items:center;gap:10px;border:1px dashed #2a6b3a;padding:10px;margin:12px 0;color:#7fffa0;}
+.isg-crypto .crypto-run{width:100%;padding:12px;background:rgba(127,255,160,.08);border:1px solid #7fffa0;color:#7fffa0;letter-spacing:2px;margin-top:12px;}
+.isg-crypto .crypto-output{white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;min-height:70px;padding:12px;background:#000;border:1px solid #2a6b3a;color:#7fffa0;font-size:12px;}
+.isg-crypto .crypto-copy{background:transparent;border:1px solid #2a6b3a;color:#7fffa0;padding:5px 10px;}
+.isg-crypto .crypto-status{font-size:10px;color:#2a6b3a;border-top:1px dashed #2a6b3a;margin-top:12px;padding-top:10px;}
+@media(max-width:600px){.isg-crypto{padding:12px}.isg-crypto .crypto-modes{flex-direction:column}}
 </style>
 </head>
 <body>
@@ -709,7 +726,8 @@ const DEFAULT_TABS = [
     { id: "artifacts", label: "АРТЕФАКТЫ", minRole: "boets" },
     { id: "buy", label: "КАЛЬКУЛЯТОР", minRole: "boets" },
     { id: "sell", label: "ПРОДАЖА", minRole: "boets" },
-    { id: "reports", label: "ОТЧЁТЫ", minRole: "boets" }
+    { id: "reports", label: "ОТЧЁТЫ", minRole: "boets" },
+    { id: "crypto", label: "ШИФРОВАЛЬЩИК", minRole: "boets" }
 ];
 
 // ===== FIREBASE CONFIG =====
@@ -791,7 +809,7 @@ const FIREBASE_DEFAULTS = {
     sell: DEFAULT_SELL, reports: DEFAULT_REPORTS
 };
 const STATE_SETTERS = {
-    tabs: v => tabs = normalizeList(v).map(t => t.id === "buy" ? { ...t, label: "КАЛЬКУЛЯТОР" } : t),
+    tabs: v => { tabs = normalizeList(v).map(t => t.id === "buy" ? { ...t, label: "КАЛЬКУЛЯТОР" } : t); if (!tabs.some(t => t.id === "crypto")) tabs.push({ id: "crypto", label: "ШИФРОВАЛЬЩИК", minRole: "boets" }); },
     fighters: v => fighters = normalizeList(v).filter(f =>
         !DEMO_FIGHTER_CALLSIGNS.includes(String(f.callsign || "").trim().toUpperCase())
     ),
@@ -1253,8 +1271,103 @@ function renderTabContent(id) {
         case "buy": return renderBuyCalculatorPage();
         case "sell": return renderSell();
         case "reports": return renderReports();
+        case "crypto": return renderISGCryptoModule();
         default: return `<div class="ascii-box">[КАСТОМНАЯ ВКЛАДКА: ${id}]</div>`;
     }
+}
+
+function renderISGCryptoModule() {
+    return `<section class="isg-crypto">
+      <h2>◈ ИИГ // КПК ◈</h2>
+      <div class="crypto-sub">ШИФРОВАЛЬНЫЙ МОДУЛЬ v3.0 · ЗОНА</div>
+      <div class="crypto-modes">
+        <button type="button" class="crypto-mode ${isgCryptoMode === "encrypt" ? "active" : ""}" onclick="setISGCryptoMode('encrypt')">◄ ЗАШИФРОВАТЬ</button>
+        <button type="button" class="crypto-mode ${isgCryptoMode === "decrypt" ? "active" : ""}" onclick="setISGCryptoMode('decrypt')">РАСШИФРОВАТЬ ►</button>
+      </div>
+      <label>ДОПОЛНИТЕЛЬНЫЙ ПАРОЛЬ (ОПЦИОНАЛЬНО)</label>
+      <input id="isgCryptoPassword" type="password" autocomplete="off" placeholder="можно оставить пустым...">
+      <div style="font-size:10px;color:#2a6b3a;margin-top:5px">Встроенный ключ применяется автоматически. Свой пароль усиливает защиту.</div>
+      <label class="crypto-check"><input id="isgCryptoDoc" type="checkbox"> 📄 ШИФРОВАТЬ ДОКИ ИИГ — двойной слой и оформление документа</label>
+      <label id="isgCryptoInputLabel">${isgCryptoMode === "encrypt" ? "ИСХОДНЫЙ ТЕКСТ" : "ЗАШИФРОВАННЫЙ ТЕКСТ / ДОКУМЕНТ"}</label>
+      <textarea id="isgCryptoInput" placeholder="вставьте текст сюда..."></textarea>
+      <button type="button" class="crypto-run" onclick="runISGCrypto()">▶ ${isgCryptoMode === "encrypt" ? "ЗАШИФРОВАТЬ" : "РАСШИФРОВАТЬ"}</button>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin:16px 0 6px"><label style="margin:0">РЕЗУЛЬТАТ</label><button type="button" class="crypto-copy" onclick="copyISGCryptoResult()">[ КОПИРОВАТЬ ]</button></div>
+      <div class="crypto-output" id="isgCryptoResult">// ожидание ввода...</div>
+      <div class="crypto-status" id="isgCryptoStatus">● AES-256-GCM · PBKDF2 · 210 000</div>
+    </section>`;
+}
+let isgCryptoMode = "encrypt";
+const ISG_CRYPTO_BUILTIN_KEY = "ЗОНА-ИИГ-2026-РАДИАЦИЯ-X7K";
+const ISG_CRYPTO_DOC_KEY = "ИИГ-ДОК-v2-4-ХАБАР";
+const ISG_CRYPTO_MAGIC = "IG1";
+const ISG_CRYPTO_MAGIC_DOC = "IG1D";
+const isgCryptoEncoder = new TextEncoder();
+const isgCryptoDecoder = new TextDecoder();
+function setISGCryptoMode(mode) {
+    isgCryptoMode = mode;
+    renderContent();
+}
+function isgCryptoEffectivePass(extra) { return extra ? extra + "::" + ISG_CRYPTO_BUILTIN_KEY : ISG_CRYPTO_BUILTIN_KEY; }
+function isgCryptoToBase64(buffer) {
+    let binary = ""; const bytes = new Uint8Array(buffer);
+    for (let i=0;i<bytes.length;i++) binary += String.fromCharCode(bytes[i]);
+    return btoa(binary);
+}
+function isgCryptoFromBase64(value) {
+    const binary = atob(value); const bytes = new Uint8Array(binary.length);
+    for (let i=0;i<binary.length;i++) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+}
+async function isgCryptoDeriveKey(pass,salt) {
+    const base = await crypto.subtle.importKey("raw",isgCryptoEncoder.encode(pass),"PBKDF2",false,["deriveKey"]);
+    return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:210000,hash:"SHA-256"},base,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+}
+async function isgCryptoEncrypt(text,pass,magic) {
+    const salt=crypto.getRandomValues(new Uint8Array(16)), iv=crypto.getRandomValues(new Uint8Array(12));
+    const key=await isgCryptoDeriveKey(pass,salt), encrypted=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,isgCryptoEncoder.encode(text));
+    const out=new Uint8Array(28+encrypted.byteLength);out.set(salt,0);out.set(iv,16);out.set(new Uint8Array(encrypted),28);
+    return (magic||ISG_CRYPTO_MAGIC)+"."+isgCryptoToBase64(out);
+}
+async function isgCryptoDecrypt(payload,pass,magic) {
+    magic=magic||ISG_CRYPTO_MAGIC;
+    if(!payload.startsWith(magic+".")) throw new Error("НЕВЕРНЫЙ ФОРМАТ");
+    const raw=isgCryptoFromBase64(payload.slice(magic.length+1).trim());
+    if(raw.length<29) throw new Error("ПОВРЕЖДЁННЫЙ ПАКЕТ");
+    const key=await isgCryptoDeriveKey(pass,raw.slice(0,16));
+    const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:raw.slice(16,28)},key,raw.slice(28));
+    return isgCryptoDecoder.decode(plain);
+}
+function isgCryptoWrapDocument(payload) {
+    const id="IG-"+Math.random().toString(36).slice(2,8).toUpperCase()+"-"+Date.now().toString(36).toUpperCase().slice(-4);
+    return ["╔════════════════════════════════════════════════════╗","║   📄 ДОКУМЕНТ ИИГ · СЕКТОР 7 · ГРИФ: СЕКРЕТНО   ║","╚════════════════════════════════════════════════════╝","ID: "+id,"ДАТА: "+new Date().toLocaleString("ru-RU"),"ДОСТУП: ТОЛЬКО ДЛЯ ГРУППИРОВКИ","──────────────────────────────────────────────────────",payload,"──────────────────────────────────────────────────────","КОНЕЦ ДОКУМЕНТА // ПЕРЕДАВАТЬ ТОЛЬКО ЛИЧНО"].join("\n");
+}
+async function runISGCrypto() {
+    const input=document.getElementById("isgCryptoInput"), output=document.getElementById("isgCryptoResult"), pass=document.getElementById("isgCryptoPassword"), doc=document.getElementById("isgCryptoDoc"), status=document.getElementById("isgCryptoStatus");
+    if(!input||!output||!pass||!doc||!status)return;
+    const value=input.value, extra=pass.value, asDoc=doc.checked;
+    if(!value.trim()){output.textContent="ОШИБКА: ПУСТОЙ ВВОД";status.textContent="✖ НЕТ ДАННЫХ";return;}
+    status.textContent="● ОБРАБОТКА...";
+    try {
+        if(isgCryptoMode==="encrypt") {
+            let result=await isgCryptoEncrypt(value,isgCryptoEffectivePass(extra),ISG_CRYPTO_MAGIC);
+            if(asDoc){result=await isgCryptoEncrypt(result,ISG_CRYPTO_DOC_KEY,ISG_CRYPTO_MAGIC_DOC);result=isgCryptoWrapDocument(result);}
+            output.textContent=result;status.textContent="✔ ПАКЕТ ЗАШИФРОВАН · "+result.length+" СИМВ.";
+        } else {
+            let payload=value.trim();
+            if(payload.includes("ДОКУМЕНТ ИИГ")||payload.includes("IG1D.")) {
+                const line=payload.split("\n").map(x=>x.trim()).find(x=>x.startsWith(ISG_CRYPTO_MAGIC_DOC)||x.startsWith(ISG_CRYPTO_MAGIC));
+                if(line)payload=line;
+            }
+            if(payload.startsWith(ISG_CRYPTO_MAGIC_DOC+"."))payload=await isgCryptoDecrypt(payload,ISG_CRYPTO_DOC_KEY,ISG_CRYPTO_MAGIC_DOC);
+            output.textContent=await isgCryptoDecrypt(payload.trim(),isgCryptoEffectivePass(extra),ISG_CRYPTO_MAGIC);
+            status.textContent="✔ ДЕШИФРОВКА УСПЕШНА";
+        }
+    } catch(error) {output.textContent="✖ СБОЙ: "+(error.message||"НЕВЕРНЫЙ КЛЮЧ ИЛИ ПАКЕТ");status.textContent="✖ СБОЙ";}
+}
+async function copyISGCryptoResult() {
+    const output=document.getElementById("isgCryptoResult");if(!output||!output.textContent||output.textContent.startsWith("// ожидание"))return;
+    try{await navigator.clipboard.writeText(output.textContent);alert("Результат скопирован.");}
+    catch(_){const area=document.createElement("textarea");area.value=output.textContent;document.body.appendChild(area);area.select();document.execCommand("copy");area.remove();alert("Результат скопирован.");}
 }
 
 function renderHome() {

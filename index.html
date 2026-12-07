@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="isg-build" content="2026-12-07-49">
+<meta name="isg-build" content="2026-12-07-50">
 <title>ISG — International Scientific Group</title>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
@@ -1403,15 +1403,13 @@ async function publishEncryptedReport(encryptedText, isDocument) {
 
     setStatus("● СОХРАНЕНИЕ КОПИИ В РП-ЦЕНТР...");
     try {
-        const reportsRef = db.ref(`${ROOT_PATH}/${STORAGE.reports}`);
-        const result = await reportsRef.transaction(current => {
-            const list = normalizeList(current);
-            if (list.some(item => Number(item.id) === report.id)) return;
-            list.push(report);
-            return list;
-        });
-        if (!result.committed) throw new Error("Firebase отменил сохранение отчёта");
-        reports = normalizeList(result.snapshot.val());
+        // Используем тот же set(), что и остальные разделы сайта.
+        // transaction() требует права чтения на узел, что может быть запрещено правилами RTDB.
+        const nextReports = normalizeList(reports).filter(item => Number(item.id) !== report.id);
+        nextReports.push(report);
+        await db.ref(`${ROOT_PATH}/${STORAGE.reports}`).set(nextReports);
+        reports = nextReports;
+        renderContent();
     } catch (error) {
         console.error("Encrypted report save failed:", error);
         setStatus("✖ НЕ УДАЛОСЬ ДОБАВИТЬ В РП-ЦЕНТР: " + (error.message || error));

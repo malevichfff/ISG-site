@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="isg-build" content="2026-12-07-43">
+<meta name="isg-build" content="2026-12-07-44">
 <title>ISG — International Scientific Group</title>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
@@ -457,23 +457,32 @@ tr:hover td { background: rgba(0,255,65,0.05); }
 .mb-10 { margin-bottom: 10px; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 
-/* ===== ШИФРОВАЛЬНЫЙ МОДУЛЬ ИИГ ===== */
-.isg-crypto{max-width:760px;margin:10px auto;padding:20px;background:radial-gradient(circle at center,#0a140a 0%,#050a05 80%);border:1px solid #2a6b3a;color:#7fffa0;font-family:"Courier New",monospace;box-shadow:0 0 20px rgba(127,255,160,.1);}
-.isg-crypto h2{color:#7fffa0;text-shadow:0 0 6px #7fffa0;letter-spacing:3px;margin:0 0 5px;font-size:19px;}
-.isg-crypto .crypto-sub{font-size:11px;color:#2a6b3a;letter-spacing:2px;margin-bottom:16px;}
-.isg-crypto .crypto-modes{display:flex;gap:8px;margin-bottom:14px;}
-.isg-crypto button{cursor:pointer;font-family:inherit;}
-.isg-crypto .crypto-mode{flex:1;background:transparent;border:1px solid #2a6b3a;color:#2a6b3a;padding:10px;letter-spacing:1px;}
-.isg-crypto .crypto-mode.active{border-color:#7fffa0;color:#7fffa0;background:rgba(127,255,160,.1);}
-.isg-crypto label{display:block;color:#2a6b3a;font-size:11px;letter-spacing:1px;margin:10px 0 6px;}
-.isg-crypto input[type=password],.isg-crypto textarea{width:100%;background:#000;border:1px solid #2a6b3a;color:#7fffa0;padding:10px;font:13px "Courier New",monospace;}
-.isg-crypto textarea{min-height:130px;resize:vertical;}
-.isg-crypto .crypto-check{display:flex;align-items:center;gap:10px;border:1px dashed #2a6b3a;padding:10px;margin:12px 0;color:#7fffa0;}
-.isg-crypto .crypto-run{width:100%;padding:12px;background:rgba(127,255,160,.08);border:1px solid #7fffa0;color:#7fffa0;letter-spacing:2px;margin-top:12px;}
-.isg-crypto .crypto-output{white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;min-height:70px;padding:12px;background:#000;border:1px solid #2a6b3a;color:#7fffa0;font-size:12px;}
-.isg-crypto .crypto-copy{background:transparent;border:1px solid #2a6b3a;color:#7fffa0;padding:5px 10px;}
-.isg-crypto .crypto-status{font-size:10px;color:#2a6b3a;border-top:1px dashed #2a6b3a;margin-top:12px;padding-top:10px;}
-@media(max-width:600px){.isg-crypto{padding:12px}.isg-crypto .crypto-modes{flex-direction:column}}
+/* Шифровальщик — оформление в общем стиле ISG */
+.isg-crypto{max-width:900px;margin:0 auto 20px;padding:0;border:1px solid #00ff41;background:rgba(10,10,10,.88);box-shadow:0 0 15px rgba(0,255,65,.12);color:#00ff41;font-family:inherit}
+.isg-crypto-head{padding:14px 18px;border-bottom:1px dashed #00ff41;background:rgba(0,255,65,.035)}
+.isg-crypto h2{color:#00ff41;text-shadow:0 0 5px rgba(0,255,65,.45);font-size:18px;letter-spacing:2px;margin:0 0 3px}
+.isg-crypto .crypto-sub{font-size:11px;color:#ffb000;letter-spacing:1.5px}
+.isg-crypto-body{padding:18px}
+.isg-crypto .crypto-modes{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px}
+.isg-crypto .crypto-mode{flex:1;min-width:150px;padding:8px 12px;background:transparent;color:#00ff41;border:1px solid #00ff41;font:inherit;font-size:12px;letter-spacing:1px;cursor:pointer;text-transform:uppercase}
+.isg-crypto .crypto-mode:hover{background:rgba(0,255,65,.12)}
+.isg-crypto .crypto-mode.active{background:#00ff41;color:#0a0a0a;font-weight:bold;box-shadow:0 0 9px rgba(0,255,65,.35)}
+.isg-crypto label{display:block;margin:12px 0 6px;color:#ffb000;font-size:12px;letter-spacing:1px}
+.isg-crypto input[type=password],.isg-crypto textarea{display:block;width:100%;margin:0;background:#0a0a0a;border:1px solid #00ff41;color:#00ff41;padding:10px;font:14px Consolas,'Courier New',monospace;box-shadow:none}
+.isg-crypto input[type=password]:focus,.isg-crypto textarea:focus{border-color:#ffb000;box-shadow:0 0 5px rgba(255,176,0,.35)}
+.isg-crypto textarea{min-height:145px;resize:vertical}
+.isg-crypto .crypto-hint{margin-top:6px;color:#888;font-size:11px}
+.isg-crypto .crypto-check{display:flex;align-items:center;gap:10px;padding:10px;margin:14px 0;border:1px dashed #00ff41;background:rgba(0,255,65,.025);color:#c0ffc0}
+.isg-crypto .crypto-check input{width:auto;margin:0;accent-color:#00ff41}
+.isg-crypto .crypto-run{width:100%;margin-top:14px;padding:10px 14px;background:#00ff41;color:#0a0a0a;border:1px solid #00ff41;font: bold 13px Consolas,'Courier New',monospace;letter-spacing:1.5px;cursor:pointer}
+.isg-crypto .crypto-run:hover{background:#ffb000;border-color:#ffb000;box-shadow:0 0 10px rgba(255,176,0,.35)}
+.isg-crypto .crypto-result-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:18px 0 7px}
+.isg-crypto .crypto-result-head label{margin:0}
+.isg-crypto .crypto-output{white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;min-height:90px;padding:12px;background:#050505;border:1px solid #00ff41;color:#c0ffc0;font:12px/1.5 Consolas,'Courier New',monospace}
+.isg-crypto .crypto-copy{padding:5px 10px;background:transparent;color:#ffb000;border:1px solid #ffb000;font:11px Consolas,'Courier New',monospace;cursor:pointer}
+.isg-crypto .crypto-copy:hover{background:rgba(255,176,0,.12)}
+.isg-crypto .crypto-status{margin-top:12px;padding:9px 10px;border:1px dashed #555;background:rgba(255,255,255,.015);color:#ffb000;font-size:11px;overflow-wrap:anywhere}
+@media(max-width:600px){.isg-crypto-body{padding:12px}.isg-crypto-head{padding:12px}.isg-crypto .crypto-modes{flex-direction:column}.isg-crypto .crypto-mode{width:100%}.isg-crypto .crypto-result-head{align-items:flex-start;flex-direction:column}}
 </style>
 </head>
 <body>
@@ -1278,8 +1287,8 @@ function renderTabContent(id) {
 
 function renderISGCryptoModule() {
     return `<section class="isg-crypto">
-      <h2>◈ ИИГ // КПК ◈</h2>
-      <div class="crypto-sub">ШИФРОВАЛЬНЫЙ МОДУЛЬ v3.0 · ЗОНА</div>
+      <div class="isg-crypto-head"><h2>ШИФРОВАЛЬЩИК</h2><div class="crypto-sub">ИИГ // ЗАЩИЩЁННЫЙ КАНАЛ СВЯЗИ</div></div>
+      <div class="isg-crypto-body">
       <div class="crypto-modes">
         <button type="button" class="crypto-mode ${isgCryptoMode === "encrypt" ? "active" : ""}" onclick="setISGCryptoMode('encrypt')">◄ ЗАШИФРОВАТЬ</button>
         <button type="button" class="crypto-mode ${isgCryptoMode === "decrypt" ? "active" : ""}" onclick="setISGCryptoMode('decrypt')">РАСШИФРОВАТЬ ►</button>
@@ -1293,7 +1302,8 @@ function renderISGCryptoModule() {
       <button type="button" class="crypto-run" onclick="runISGCrypto()">▶ ${isgCryptoMode === "encrypt" ? "ЗАШИФРОВАТЬ" : "РАСШИФРОВАТЬ"}</button>
       <div style="display:flex;justify-content:space-between;align-items:center;margin:16px 0 6px"><label style="margin:0">РЕЗУЛЬТАТ</label><button type="button" class="crypto-copy" onclick="copyISGCryptoResult()">[ КОПИРОВАТЬ ]</button></div>
       <div class="crypto-output" id="isgCryptoResult">// ожидание ввода...</div>
-      <div class="crypto-status" id="isgCryptoStatus">● AES-256-GCM · PBKDF2 · 210 000</div>
+      <div class="crypto-status" id="isgCryptoStatus">● СИСТЕМА ШИФРОВАНИЯ: ГОТОВА · AES-256-GCM · PBKDF2</div>
+      </div>
     </section>`;
 }
 let isgCryptoMode = "encrypt";

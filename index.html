@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="isg-build" content="2026-12-07-41">
+<meta name="isg-build" content="2026-12-07-42">
 <title>ISG — International Scientific Group</title>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
@@ -1366,19 +1366,31 @@ async function runISGCrypto() {
     } catch(error) {output.textContent="✖ СБОЙ: "+(error.message||"НЕВЕРНЫЙ КЛЮЧ ИЛИ ПАКЕТ");status.textContent="✖ СБОЙ";}
 }
 async function publishEncryptedReport(encryptedText, isDocument) {
+    const status = document.getElementById("isgCryptoStatus");
     if (!session || (currentRole() !== "boets" && !isAdmin())) {
-        const status = document.getElementById("isgCryptoStatus");
-        if (status) status.textContent += " · НЕ ОТПРАВЛЕНО: НЕТ ПРАВ НА ОТЧЁТ";
-        return;
+        if (status) status.textContent += " · ОШИБКА: НЕТ ПРАВ НА ПУБЛИКАЦИЮ";
+        return false;
+    }
+    if (!db) {
+        if (status) status.textContent += " · ОШИБКА: FIREBASE НЕ ПОДКЛЮЧЁН";
+        return false;
     }
     const nextId = reports.length ? Math.max(...reports.map(r => Number(r.id) || 0)) + 1 : 1;
     const report = { id: nextId, title: isDocument ? "ЗАШИФРОВАННЫЙ ДОКУМЕНТ ИИГ" : "ЗАШИФРОВАННОЕ СООБЩЕНИЕ", author: session.callsign, role: session.role, access: "boets", date: new Date().toISOString().slice(0, 10), text: encryptedText };
+    const previousReports = reports.slice();
     reports.push(report);
-    await save(STORAGE.reports, reports);
-    sendReportToDiscord(report);
-    const status = document.getElementById("isgCryptoStatus");
-    if (status) status.textContent += " · ОПУБЛИКОВАНО В ОТЧЁТАХ";
-    console.info("Encrypted ISG message published as report", report.id);
+    try {
+        await db.ref(`${ROOT_PATH}/${STORAGE.reports}`).set(reports);
+    } catch (error) {
+        reports = previousReports;
+        console.error("Encrypted report Firebase save failed:", error);
+        if (status) status.textContent += " · ОШИБКА СОХРАНЕНИЯ: " + (error.message || error);
+        return false;
+    }
+    if (status) status.textContent += " · СОХРАНЕНО В ОТЧЁТАХ";
+    const delivered = await sendReportToDiscord(report);
+    if (status) status.textContent += delivered ? " · ОТПРАВЛЕНО В DISCORD" : " · DISCORD НЕ ПОЛУЧИЛ ОТЧЁТ";
+    return true;
 }
 async function copyISGCryptoResult() {
     const output=document.getElementById("isgCryptoResult");if(!output||!output.textContent||output.textContent.startsWith("// ожидание"))return;
@@ -2902,11 +2914,25 @@ function addReport(e) {
 }
 
 async function sendReportToDiscord(report) {
-    const webhook = String((report.access === "sovet" ? discordCouncilWebhookUrl : discordWebhookUrl) || "").trim();
-    if (!webhook) return;
+    const settingKey = report.access === "sovet" ? "discordCouncilWebhookUrl" : "discordWebhookUrl";
+    let webhook = String((report.access === "sovet" ? discordCouncilWebhookUrl : discordWebhookUrl) || "").trim();
+    if (!webhook && db) {
+        try {
+            const snap = await db.ref(`${ROOT_PATH}/settings/${settingKey}`).once("value");
+            webhook = String(snap.val() || "").trim();
+            if (report.access === "sovet") discordCouncilWebhookUrl = webhook;
+            else discordWebhookUrl = webhook;
+        } catch (error) {
+            console.error("Could not read Discord webhook setting:", error);
+        }
+    }
+    if (!webhook) {
+        console.error("Discord report webhook is not configured:", settingKey);
+        return false;
+    }
     if (!/^https:\/\/(discord\.com|discordapp\.com)\/api\/webhooks\/\d+\/[^\s]+$/i.test(webhook)) {
         console.warn("Discord webhook URL is not valid.");
-        return;
+        return false;
     }
     const safe = value => String(value || "").replace(/@/g, "@\u200b");
     const fullText = safe(report.text);
@@ -2933,9 +2959,11 @@ async function sendReportToDiscord(report) {
             if (!response.ok) throw new Error(`Discord HTTP ${response.status}`);
         }
         console.info("Report delivered to Discord webhook.");
+        return true;
     } catch (error) {
         console.error("Discord webhook delivery failed:", error);
-        alert("Отчёт сохранён на сайте, но отправить его в Discord не удалось. Проверьте webhook и доступность Discord.");
+        alert("Отчёт сохранён на сайте, но Discord не принял его: " + (error.message || error));
+        return false;
     }
 }
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="isg-build" content="2026-12-07-42">
+<meta name="isg-build" content="2026-12-07-43">
 <title>ISG — International Scientific Group</title>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
@@ -1367,29 +1367,49 @@ async function runISGCrypto() {
 }
 async function publishEncryptedReport(encryptedText, isDocument) {
     const status = document.getElementById("isgCryptoStatus");
+    const setStatus = message => { if (status) status.textContent = message; };
     if (!session || (currentRole() !== "boets" && !isAdmin())) {
-        if (status) status.textContent += " · ОШИБКА: НЕТ ПРАВ НА ПУБЛИКАЦИЮ";
+        setStatus("✖ НЕТ ПРАВ ДЛЯ СОЗДАНИЯ ОТЧЁТА");
         return false;
     }
     if (!db) {
-        if (status) status.textContent += " · ОШИБКА: FIREBASE НЕ ПОДКЛЮЧЁН";
+        setStatus("✖ FIREBASE НЕ ПОДКЛЮЧЁН — ОТЧЁТ НЕ СОХРАНЁН");
         return false;
     }
-    const nextId = reports.length ? Math.max(...reports.map(r => Number(r.id) || 0)) + 1 : 1;
-    const report = { id: nextId, title: isDocument ? "ЗАШИФРОВАННЫЙ ДОКУМЕНТ ИИГ" : "ЗАШИФРОВАННОЕ СООБЩЕНИЕ", author: session.callsign, role: session.role, access: "boets", date: new Date().toISOString().slice(0, 10), text: encryptedText };
-    const previousReports = reports.slice();
-    reports.push(report);
+
+    const report = {
+        id: Date.now(),
+        title: isDocument ? "ЗАШИФРОВАННЫЙ ДОКУМЕНТ ИИГ" : "ЗАШИФРОВАННОЕ СООБЩЕНИЕ",
+        author: session.callsign,
+        role: session.role,
+        access: "boets",
+        date: new Date().toISOString().slice(0, 10),
+        text: encryptedText,
+        encrypted: true
+    };
+
+    setStatus("● СОХРАНЕНИЕ КОПИИ В ЛЕНТЕ ОТЧЁТОВ...");
     try {
-        await db.ref(`${ROOT_PATH}/${STORAGE.reports}`).set(reports);
+        const reportsRef = db.ref(`${ROOT_PATH}/${STORAGE.reports}`);
+        const result = await reportsRef.transaction(current => {
+            const list = normalizeList(current);
+            if (list.some(item => Number(item.id) === report.id)) return;
+            list.push(report);
+            return list;
+        });
+        if (!result.committed) throw new Error("Firebase отменил сохранение отчёта");
+        reports = normalizeList(result.snapshot.val());
     } catch (error) {
-        reports = previousReports;
-        console.error("Encrypted report Firebase save failed:", error);
-        if (status) status.textContent += " · ОШИБКА СОХРАНЕНИЯ: " + (error.message || error);
+        console.error("Encrypted report save failed:", error);
+        setStatus("✖ НЕ УДАЛОСЬ ДОБАВИТЬ В ОТЧЁТЫ: " + (error.message || error));
         return false;
     }
-    if (status) status.textContent += " · СОХРАНЕНО В ОТЧЁТАХ";
+
+    setStatus("✔ КОПИЯ ДОБАВЛЕНА В ЛЕНТУ ОТЧЁТОВ · ОТПРАВКА В DISCORD...");
     const delivered = await sendReportToDiscord(report);
-    if (status) status.textContent += delivered ? " · ОТПРАВЛЕНО В DISCORD" : " · DISCORD НЕ ПОЛУЧИЛ ОТЧЁТ";
+    setStatus(delivered
+        ? "✔ ЗАШИФРОВАННОЕ СООБЩЕНИЕ ЕСТЬ В ОТЧЁТАХ И DISCORD"
+        : "✔ ЗАПИСАНО В ОТЧЁТЫ · ✖ НЕ ДОСТАВЛЕНО В DISCORD");
     return true;
 }
 async function copyISGCryptoResult() {
